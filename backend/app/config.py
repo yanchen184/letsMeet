@@ -33,9 +33,9 @@ class Settings(BaseSettings):
     BACKEND_VAD_SPEECH_PAD_MS: int = 200
 
     # LLM 追問產製服務（OpenAI-compatible）
-    LLM_BASE_URL: str = "http://llm:8001/v1"
-    LLM_MODEL: str = "MediaTek-Research/Breeze-2-8B-Instruct"
-    LLM_API_KEY: str = ""  # 本地自架 LLM 留空即可
+    LLM_BASE_URL: str = "http://vllm-5090.wezoomtek.com.tw/v1"
+    LLM_MODEL: str = "cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit"
+    LLM_API_KEY: str = ""
     LLM_MAX_TOKENS: int = 1024
     LLM_TEMPERATURE: float = 0.2
     LLM_TIMEOUT: int = 240

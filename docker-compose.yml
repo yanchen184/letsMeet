@@ -13,9 +13,9 @@ services:
       - COMPUTE_TYPE=${COMPUTE_TYPE:-int8}
       - ASR_BACKEND=${ASR_BACKEND:-faster-whisper}
       - MAX_CONNECTIONS=${MAX_CONNECTIONS:-20}
-      # 接 wez 機器上 whisper namespace 的 LLM nodeport(10.1.1.7 是 wez 本機 IP)
-      - LLM_BASE_URL=${LLM_BASE_URL:-http://10.1.1.7:31367/v1}
-      - LLM_MODEL=${LLM_MODEL:-MediaTek-Research/Llama-Breeze2-8B-Instruct}
+      # 公司共用 vLLM 服務（OpenAI-compatible）
+      - LLM_BASE_URL=${LLM_BASE_URL:-http://vllm-5090.wezoomtek.com.tw/v1}
+      - LLM_MODEL=${LLM_MODEL:-cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit}
       - LLM_TEMPERATURE=${LLM_TEMPERATURE:-0.2}
       - LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-1024}
       - LETSMEET_DB_PATH=/data/letsmeet.db

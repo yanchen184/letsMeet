@@ -6,11 +6,15 @@
 
 ![letsMeet cockpit 介面示意圖](frontend/letsmeet-cockpit.png)
 
-> **介面示意圖**:單頁 cockpit 的整體版面 — 左側錄音控制,中間「重點摘要 + 完整逐字稿」,右側「建議追問 + 即時問 AI」。最右側可滑出歷史會議,受 PIN 保護的會議在清單上以鎖標示,需輸入 4 位數才能展開內容。
+> **介面示意圖**:頂部是會議標題與歷史會議;下方單一錄音膠囊(錄音/停止、計時、音量波形)旁放上傳與匯出。三欄卡片:左「會議背景」範本與角色,中「重點摘要 + 逐字稿」,右「建議追問 + 問 AI」。
 
 ![letsMeet cockpit 實際運行畫面:產問完成後的建議追問與頁尾模型資訊](frontend/letsmeet-cockpit-real.png)
 
-> **實際運行畫面**(餵入一段合約洽談逐字稿後的真實輸出):中間自動整理出帶時間戳的「重點摘要」(交期 2023/2/15、驗收標準、付款 30 天 50% 尾款、待釐清項目),右側「建議追問」是 AI 從你的視角產出的追問(驗收標準指標、第一期交貨日期),每題附帶判斷依據。最下方頁尾標示本次實際使用的兩個模型 — 逐字稿 `Breeze-ASR-25-ct2`、AI `Llama-Breeze2-8B-Instruct`。
+> **實際運行畫面**(上傳 19 秒測試錄音後的線上輸出):中間是 AI 整理的「重點摘要」與帶時間戳的逐字稿,下方是自動歸檔的會議記錄;右側「建議追問」每題附判斷依據。頁尾標示實際使用的模型:逐字稿 `Breeze-ASR-25-ct2`、AI `gemma-4-26B-A4B-it-AWQ-4bit`。
+
+<img src="docs/images/mobile.png" width="320" alt="手機版:分頁切換逐字稿/建議追問/背景,底部浮動錄音列">
+
+> **手機版**:逐字稿 / 建議追問 / 背景用分頁切換,建議追問有題數徽章;錄音、上傳、匯出、儲存固定在底部浮動列。
 
 ![會議庫全文搜尋:輸入 ISMS 即時列出命中會議與高亮片段](docs/images/fts-search.png)
 
@@ -26,7 +30,7 @@
 
 - **即時逐字稿**:WebSocket 串流 PCM16 音訊,faster-whisper 在 server 端轉錄並即時推回前端
 - **上傳音檔分析**:沒現場錄到也能把既有錄音檔(WAV/MP3/M4A/…)整檔丟上來,後端批次轉錄後以帶「檔內真實時間戳」的逐字稿串流回填,照樣走產問 / 摘要 / 問 AI / 儲存的同一套分析鏈路
-- **AI 追問**:把累積逐字稿丟給任何 OpenAI-compatible LLM(預設接內網自架 Breeze2,可換 OpenAI/Ollama/LM Studio)
+- **AI 追問**:把累積逐字稿丟給任何 OpenAI-compatible LLM(預設接公司共用 vLLM 的 gemma-4-26B,可換 OpenAI/Ollama/LM Studio)
 - **即時 Chat**:邊開會邊跟 AI 來回對談 — 問「對方剛剛對交期怎麼說」、討論「接下來該追問什麼」,回覆 SSE streaming 逐字浮現,對話只存前端記憶體
 - **重點摘要折疊**:每次產問順手把該批新發言壓成條列重點,主畫面只看摘要、原文預設折疊,需要核對時再展開
 - **結構化會議記錄**:結束會議(或上傳音檔轉錄完成)自動把整場逐字稿整理成一份 Markdown 會議記錄(結論、決議、討論脈絡),不用事後自己整理
@@ -329,8 +333,8 @@ data: [DONE]
 | `COMPUTE_TYPE` | `int8` | `int8`(CPU)/ `int8_float16` 或 `float16`(GPU)。GPU 實測 `int8_float16` RTF 0.27~0.30 |
 | `ASR_BACKEND` | `faster-whisper` | `faster-whisper` / `transformers` |
 | `MAX_CONNECTIONS` | `20` | 同時 WS 連線上限 |
-| `LLM_BASE_URL` | `http://10.1.1.7:31367/v1` | OpenAI-compatible endpoint |
-| `LLM_MODEL` | `MediaTek-Research/Llama-Breeze2-8B-Instruct` | 模型名 |
+| `LLM_BASE_URL` | `http://vllm-5090.wezoomtek.com.tw/v1` | OpenAI-compatible endpoint |
+| `LLM_MODEL` | `cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit` | 模型名 |
 | `LLM_TEMPERATURE` | `0.2` | LLM 溫度 |
 | `LLM_MAX_TOKENS` | `1024` | LLM 最大輸出 |
 | `LETSMEET_DB_PATH` | `/data/letsmeet.db` | SQLite 會議記錄路徑(docker volume) |
@@ -375,5 +379,5 @@ cd backend && pytest --cov=app --cov-report=term-missing -q
 
 1. **完全本地**:音訊不離開你的內網
 2. **會議中就有 AI 追問**:不是事後摘要,是讓你**現場**問出對的問題
-3. **接你自己的 LLM**:Breeze2 / Llama / GPT-4 / 任何 OpenAI-compatible 都行
+3. **接你自己的 LLM**:Gemma / Llama / GPT-4 / 任何 OpenAI-compatible 都行
 4. **零框架、零 build**:前後端合計約 5000 行 vanilla JS + FastAPI,沒有 React/Webpack/ORM,單人可維護
