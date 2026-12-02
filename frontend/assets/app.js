@@ -48,8 +48,6 @@
     btnTplSave: $("btnTplSave"),
     btnTplUpdate: $("btnTplUpdate"),
     btnTplDelete: $("btnTplDelete"),
-    contextBody: $("contextBody"),
-    btnContextToggle: $("btnContextToggle"),
     chkAutoAsk: $("chkAutoAsk"),
     btnAskRange: $("btnAskRange"),
     btnClearSel: $("btnClearSel"),
@@ -262,7 +260,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
     state.startEpoch = Date.now();
     state.elapsedTimer = setInterval(() => {
       const e = Math.floor((Date.now() - state.startEpoch) / 1000);
-      dom.elapsed.textContent = fmtElapsedLong(e);
+      dom.elapsed.textContent = e < 3600 ? fmtElapsed(e) : fmtElapsedLong(e);
     }, 1000);
   }
 
@@ -276,12 +274,17 @@ registerProcessor('pcm16-writer', PCM16Writer);
   function updateTranscriptStat() {
     if (!dom.transcriptStat) return;
     const n = state.transcriptLines.length;
-    dom.transcriptStat.textContent = n === 0 ? "—" : `${n} 行`;
+    dom.transcriptStat.textContent = n === 0 ? "" : `${n} 行`;
   }
 
   function updateQuestionsStat(count) {
     if (!dom.questionsStat) return;
-    dom.questionsStat.textContent = count === 0 ? "—" : `${count} 題`;
+    dom.questionsStat.textContent = count === 0 ? "" : `${count} 題`;
+    const badge = $("questionsBadge");
+    if (badge) {
+      badge.textContent = String(count);
+      badge.hidden = count === 0;
+    }
   }
 
   // atSeconds:上傳音檔批次轉錄時帶入「檔案內的真實時間戳」;
@@ -555,7 +558,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
       } else if (d.summary) {
         body.classList.add("digest-editable");
         body.title = "點擊修改這段摘要";
-        body.textContent = d.summary;
+        renderDigestPoints(body, d.summary);
         body.addEventListener("click", () => startDigestEdit(d, block, body));
         block.appendChild(body);
       } else {
@@ -576,6 +579,23 @@ registerProcessor('pcm16-writer', PCM16Writer);
       }
       dom.digestList.appendChild(block);
     });
+  }
+
+  function renderDigestPoints(container, summary) {
+    const ul = document.createElement("ul");
+    ul.className = "digest-points";
+    summary.split("\n").forEach((raw) => {
+      if (!raw.trim()) return;
+      const li = document.createElement("li");
+      if (/^\s{2,}[-*]\s/.test(raw)) li.className = "is-sub";
+      li.textContent = stripMarkdown(raw.replace(/^\s*[-*]\s+/, ""));
+      ul.appendChild(li);
+    });
+    container.appendChild(ul);
+  }
+
+  function stripMarkdown(text) {
+    return text.replace(/\*\*(.+?)\*\*/g, "$1").trim();
   }
 
   // 點擊摘要段落 → 原地換成 textarea 編輯。blur / Cmd(Ctrl)+Enter 存檔，
@@ -663,7 +683,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
   function updateChatStat() {
     if (!dom.chatStat) return;
     const n = state.chatHistory.length;
-    dom.chatStat.textContent = n === 0 ? "—" : `${n} 則`;
+    dom.chatStat.textContent = n === 0 ? "" : `${n} 則`;
   }
 
   // 重畫整個對話；streamingEl 為 true 時最後一則 assistant 標成串流中
@@ -813,11 +833,11 @@ registerProcessor('pcm16-writer', PCM16Writer);
         }
       };
       state.ws.onerror = () => {
-        showError("WebSocket 錯誤,請檢查後端服務是否啟動", { persistent: true });
+        showError("WebSocket 錯誤，請檢查後端服務是否啟動", { persistent: true });
       };
       state.ws.onclose = () => {
         if (state.isRecording) {
-          showError("連線中斷,目前的逐字稿已保留;按「錄音」可重新連線續錄", { persistent: true });
+          showError("連線中斷，目前的逐字稿已保留；按「錄音」可重新連線續錄", { persistent: true });
           stopRecording({ keepTranscript: true });
         }
       };
@@ -860,7 +880,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
     } catch (err) {
       console.error(err);
       const msg = (err && err.name === "NotAllowedError")
-        ? "麥克風權限被拒,請到瀏覽器網址列左側的鎖頭圖示重新允許"
+        ? "麥克風權限被拒，請到瀏覽器網址列左側的鎖頭圖示重新允許"
         : `無法啟動錄音:${err.message || err}`;
       showError(msg, { persistent: true });
       setConn("offline", "待機");
@@ -969,7 +989,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
       pcm = await decodeFileTo16kMonoInt16(file);
     } catch (err) {
       console.error(err);
-      showError(`音檔解碼失敗:${err.message || err}`, { persistent: true });
+      showError(`音檔解碼失敗：${err.message || err}`, { persistent: true });
       setConn("offline", "待機");
       document.body.classList.remove("is-recording");
       dom.btnStart.disabled = false;
@@ -993,7 +1013,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
       } catch (_) { /* ignore non-JSON frames */ }
     };
     state.ws.onerror = () => {
-      showError("WebSocket 錯誤,請檢查後端服務是否啟動", { persistent: true });
+      showError("WebSocket 錯誤，請檢查後端服務是否啟動", { persistent: true });
     };
     state.ws.onclose = () => {
       if (state.isRecording) stopFilePlayback({ keepTranscript: true });
@@ -1142,7 +1162,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
         // 使用者按「停止」中斷:已轉出的段落保留,不當錯誤
       } else {
         console.error(err);
-        showError("上傳或轉錄失敗,請檢查後端服務", { persistent: true });
+        showError("上傳或轉錄失敗，請檢查後端服務", { persistent: true });
       }
     } finally {
       state.uploadAbort = null;
@@ -1308,18 +1328,19 @@ registerProcessor('pcm16-writer', PCM16Writer);
       const added = addQuestions(data.questions, source);
       if (added === 0 && state.questionItems.length > 0) {
         // 全是重複題,給個輕提示但不洗掉既有列表
-        showError("這批問題與既有的重複,未新增");
+        showError("這批問題與既有的重複，未新增");
       } else if (state.questionItems.length === 0) {
         dom.questions.innerHTML =
-          '<p class="placeholder">這次沒有產出問題,逐字稿可能太短了。</p>';
+          '<p class="placeholder">這次沒有產出問題，逐字稿可能太短了。</p>';
         updateQuestionsStat(0);
       }
     } catch (err) {
       console.error(err);
-      showError(`生成問題失敗:${err.message || err}`);
+      showError(`生成問題失敗：${err.message || err}`);
       // 疊加模型:失敗不洗掉既有問題,只在空列表時提示
       if (state.questionItems.length === 0) {
-        dom.questions.innerHTML = '<p class="placeholder">生成失敗,請重試。</p>';
+        dom.questions.innerHTML =
+          '<p class="placeholder">產生失敗。<button class="retry-inline" type="button" data-retry-ask>重試</button></p>';
         updateQuestionsStat(0);
       }
     } finally {
@@ -1513,7 +1534,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
       }
     } catch (err) {
       console.error("auto archive failed", err);
-      setMinutesStat("已完成・自動歸檔失敗,可按「儲存會議」手動存");
+      setMinutesStat("已完成・自動歸檔失敗，可按「儲存會議」手動存");
     }
   }
 
@@ -1642,15 +1663,15 @@ registerProcessor('pcm16-writer', PCM16Writer);
       if (/^#{1,6}\s/.test(line)) {
         el = document.createElement("h3");
         el.className = "minutes-h";
-        el.textContent = line.replace(/^#{1,6}\s+/, "");
+        el.textContent = stripMarkdown(line.replace(/^#{1,6}\s+/, ""));
       } else if (/^[-*]\s/.test(line)) {
         el = document.createElement("div");
         el.className = "minutes-li";
-        el.textContent = line.replace(/^[-*]\s+/, "");
+        el.textContent = stripMarkdown(line.replace(/^[-*]\s+/, ""));
       } else {
         el = document.createElement("p");
         el.className = "minutes-p";
-        el.textContent = line;
+        el.textContent = stripMarkdown(line);
       }
       container.appendChild(el);
     });
@@ -1781,6 +1802,8 @@ registerProcessor('pcm16-writer', PCM16Writer);
     setTimeout(() => formEl.classList.remove("is-flash"), 3800);
 
     const titleInput = $("saveMeetingTitle");
+    const headerTitle = ($("meetingTitle")?.value || "").trim();
+    if (titleInput && headerTitle && !titleInput.value.trim()) titleInput.value = headerTitle;
     if (titleInput) titleInput.focus();
     // 標題還空著 → 用逐字稿自動產一個預填（使用者可改）
     autofillTitle();
@@ -1807,6 +1830,8 @@ registerProcessor('pcm16-writer', PCM16Writer);
       // 僅在「使用者這段期間沒自己打字」時才填，避免蓋掉手動輸入
       if (resp.ok && data.title && !titleInput.value.trim()) {
         titleInput.value = data.title;
+        const headerTitle = $("meetingTitle");
+        if (headerTitle && !headerTitle.value.trim()) headerTitle.value = data.title;
       }
     } catch (_e) {
       // 產失敗就讓使用者自己打，不擋存檔
@@ -1885,7 +1910,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
       // 短暫停留後自動關閉表單
       setTimeout(hideSaveForm, 1500);
     } catch (err) {
-      setSaveMsg(`儲存失敗:${err.message || err}`, true);
+      setSaveMsg(`儲存失敗：${err.message || err}`, true);
     } finally {
       if (confirmBtn) confirmBtn.disabled = false;
     }
@@ -1949,7 +1974,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
       const errLi = document.createElement("li");
       errLi.className = "history-list__error";
       const errText = document.createElement("span");
-      errText.textContent = `載入失敗:${err.message || err}`;
+      errText.textContent = `載入失敗：${err.message || err}`;
       const retryBtn = document.createElement("button");
       retryBtn.className = "btn ghost history-list__retry";
       retryBtn.type = "button";
@@ -2078,7 +2103,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
       listEl.innerHTML = "";
       const errLi = document.createElement("li");
       errLi.className = "history-list__error";
-      errLi.textContent = `搜尋失敗:${err.message || err}`;
+      errLi.textContent = `搜尋失敗：${err.message || err}`;
       listEl.appendChild(errLi);
     }
   }
@@ -2117,7 +2142,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
       listEl.innerHTML = "";
       const errLi = document.createElement("li");
       errLi.className = "history-list__error";
-      errLi.textContent = `載入失敗:${err.message || err}`;
+      errLi.textContent = `載入失敗：${err.message || err}`;
       listEl.appendChild(errLi);
     }
   }
@@ -2286,7 +2311,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
       detailView.innerHTML = "";
       const errP = document.createElement("p");
       errP.className = "history-detail__error";
-      errP.textContent = `載入失敗:${err.message || err}`;
+      errP.textContent = `載入失敗：${err.message || err}`;
       detailView.appendChild(errP);
 
       const backBtn = document.createElement("button");
@@ -2683,15 +2708,19 @@ registerProcessor('pcm16-writer', PCM16Writer);
     });
   }
 
-  // 背景設定折疊
-  if (dom.btnContextToggle && dom.contextBody) {
-    dom.btnContextToggle.addEventListener("click", () => {
-      const collapsed = dom.contextBody.hidden;
-      dom.contextBody.hidden = !collapsed;
-      dom.btnContextToggle.setAttribute("aria-expanded", String(collapsed));
-      dom.btnContextToggle.textContent = collapsed ? "收合" : "展開";
+  // 手機版分頁：逐字稿／建議追問／背景
+  document.querySelectorAll(".seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.body.dataset.view = btn.dataset.view;
+      document.querySelectorAll(".seg-btn").forEach((b) =>
+        b.setAttribute("aria-selected", String(b === btn))
+      );
     });
-  }
+  });
+
+  dom.questions.addEventListener("click", (ev) => {
+    if (ev.target.closest("[data-retry-ask]")) askQuestions({ source: "manual" });
+  });
 
   // 關於 letsMeet modal
   const aboutModal = $("aboutModal");
