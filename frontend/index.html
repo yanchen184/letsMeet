@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#F5F5F7" />
   <title>letsMeet</title>
-  <link rel="stylesheet" href="assets/style.css?v=apple2" />
+  <link rel="stylesheet" href="assets/style.css?v=engine1" />
 </head>
 <body data-view="transcript">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -29,6 +29,13 @@
       <svg class="title-pencil" aria-hidden="true"><use href="#i-pencil"/></svg>
     </label>
     <div class="topbar-actions">
+      <label class="engine-field" title="產問、摘要、問 AI、會議記錄使用的模型">
+        <span class="engine-field__label">AI 模型</span>
+        <select id="llmEngine" class="engine-select" aria-label="AI 模型" disabled>
+          <option>載入中…</option>
+        </select>
+        <svg class="engine-field__chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+      </label>
       <button id="btnHistory" class="pill-btn" type="button">
         <svg class="ico mobile-only" aria-hidden="true"><use href="#i-clock"/></svg>歷史會議
       </button>
@@ -341,6 +348,6 @@
     </span>
   </footer>
 
-  <script src="assets/app.js?v=apple2"></script>
+  <script src="assets/app.js?v=engine1"></script>
 </body>
 </html>

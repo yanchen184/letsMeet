@@ -650,7 +650,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
     try {
       const resp = await fetch(`${API_BASE}/api/digest`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: llmHeaders(),
         body: JSON.stringify({ transcript: text }),
       });
       if (resp.ok) {
@@ -727,7 +727,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
     try {
       const resp = await fetch(`${API_BASE}/api/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: llmHeaders(),
         body: JSON.stringify({
           messages: history,
           transcript: getFullTranscript(),
@@ -1297,7 +1297,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
     try {
       const resp = await fetch(`${API_BASE}/api/questions`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: llmHeaders(),
         body: JSON.stringify({
           transcript,
           prior_summary: priorSummary,
@@ -1439,7 +1439,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
     try {
       const resp = await fetch(`${API_BASE}/api/minutes`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: llmHeaders(),
         body: JSON.stringify({ transcript, context: buildMinutesContext() }),
       });
       if (!resp.ok) {
@@ -1544,7 +1544,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
     if (!transcript.trim()) return;
     fetch(`${API_BASE}/api/meetings/${meetingId}/action-items`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: llmHeaders(),
       body: JSON.stringify({
         transcript,
         context: buildContext(),
@@ -1565,7 +1565,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
       try {
         const resp = await fetch(`${API_BASE}/api/title`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: llmHeaders(),
           body: JSON.stringify({ transcript }),
         });
         const data = await resp.json().catch(() => ({}));
@@ -1823,7 +1823,7 @@ registerProcessor('pcm16-writer', PCM16Writer);
     try {
       const resp = await fetch(`${API_BASE}/api/title`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: llmHeaders(),
         body: JSON.stringify({ transcript }),
       });
       const data = await resp.json().catch(() => ({}));
@@ -2817,6 +2817,69 @@ registerProcessor('pcm16-writer', PCM16Writer);
     });
   }
 
+  // ── AI 模型切換（Claude / gemma4）──────────────────────────────────────
+  // 後端 /api/engines 回可選引擎與 ready；選到的引擎以 X-LLM-Engine header 帶給每個 LLM 請求。
+  const LS_ENGINE_KEY = "letsmeet_llm_engine";
+  let llmEngine = "";
+  let llmEngineLabels = {};
+
+  function llmHeaders() {
+    const h = { "Content-Type": "application/json" };
+    if (llmEngine) h["X-LLM-Engine"] = llmEngine;
+    return h;
+  }
+
+  function readSavedEngine() {
+    try { return localStorage.getItem(LS_ENGINE_KEY) || ""; } catch (_e) { return ""; }
+  }
+
+  function saveEngine(code) {
+    try { localStorage.setItem(LS_ENGINE_KEY, code); } catch (_e) { /* 存不了就只在本頁有效 */ }
+  }
+
+  function showEngineChip() {
+    const llmEl = $("llmModel");
+    if (llmEl && llmEngineLabels[llmEngine]) llmEl.textContent = llmEngineLabels[llmEngine];
+  }
+
+  async function loadEngines() {
+    const sel = $("llmEngine");
+    if (!sel) return;
+    try {
+      const resp = await fetch(`${API_BASE}/api/engines`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const list = Array.isArray(data.engines) ? data.engines : [];
+      sel.replaceChildren(...list.map((e) => {
+        const opt = document.createElement("option");
+        opt.value = e.code;
+        opt.textContent = e.ready ? e.label : `${e.label}（未設定）`;
+        opt.disabled = !e.ready;
+        return opt;
+      }));
+      llmEngineLabels = Object.fromEntries(list.map((e) => [e.code, e.label]));
+      const ready = new Set(list.filter((e) => e.ready).map((e) => e.code));
+      const saved = readSavedEngine();
+      llmEngine = ready.has(saved) ? saved : (data.default || "");
+      sel.value = llmEngine;
+      sel.disabled = ready.size === 0;
+      showEngineChip();
+    } catch (_e) {
+      // 拿不到清單就不帶 header，後端走預設引擎
+      sel.replaceChildren(new Option("預設", ""));
+      sel.disabled = true;
+    }
+  }
+
+  const engineSelect = $("llmEngine");
+  if (engineSelect) {
+    engineSelect.addEventListener("change", () => {
+      llmEngine = engineSelect.value;
+      saveEngine(llmEngine);
+      showEngineChip();
+    });
+  }
+
   // 顯示後端正在用的兩個模型（逐字稿 ASR + AI LLM）
   async function loadModelInfo() {
     const asrEl = $("asrModel");
@@ -2835,8 +2898,8 @@ registerProcessor('pcm16-writer', PCM16Writer);
         asrEl.title = data.asr_model;
       }
       if (llmEl && data.llm_model) {
-        llmEl.textContent = shortName(data.llm_model);
-        llmEl.title = data.llm_model;
+        llmEl.title = `${llmEngineLabels.vllm || "gemma4"}：${data.llm_model}`;
+        if (!llmEngineLabels[llmEngine]) llmEl.textContent = shortName(data.llm_model);
       }
     } catch (_e) {
       // health 拿不到就維持 "—"，不擋主流程
@@ -2851,5 +2914,5 @@ registerProcessor('pcm16-writer', PCM16Writer);
   renderChatLog();
   refreshAskButton();
   refreshSaveMeetingButton();
-  loadModelInfo();
+  loadEngines().then(loadModelInfo);
 })();

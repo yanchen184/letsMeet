@@ -4,7 +4,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
-RUN useradd -m -s /bin/bash appuser
+# APP_UID 要能讀到掛進來的 Claude token 檔（檔案權限 600，屬主即此 uid）
+ARG APP_UID=1000
+RUN useradd -m -u ${APP_UID} -s /bin/bash appuser
 
 WORKDIR /app
 

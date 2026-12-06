@@ -23,6 +23,7 @@ from typing import Any
 
 import httpx
 
+from app import claude_client
 from app.config import (
     LLM_API_KEY,
     LLM_BASE_URL,
@@ -31,6 +32,7 @@ from app.config import (
     LLM_TEMPERATURE,
     LLM_TIMEOUT,
 )
+from app.engine import ENGINE_CLAUDE
 
 logger = logging.getLogger(__name__)
 
@@ -199,8 +201,11 @@ async def _chat_completion(
     *,
     temperature: float | None = None,
     max_tokens: int | None = None,
+    engine: str | None = None,
 ) -> str:
-    """OpenAI-compatible chat completion 呼叫。回傳純文字 content。"""
+    """單輪 chat completion，回傳純文字 content。engine=claude 走 Claude，其餘走 OpenAI 相容 API。"""
+    if engine == ENGINE_CLAUDE:
+        return await claude_client.complete(system, user)
     headers = {"Content-Type": "application/json"}
     if LLM_API_KEY:
         headers["Authorization"] = f"Bearer {LLM_API_KEY}"
@@ -241,7 +246,7 @@ async def _chat_completion(
         ) from exc
 
 
-async def _summarize_async(older: str) -> str:
+async def _summarize_async(older: str, *, engine: str | None = None) -> str:
     """把前段逐字稿濃縮成 ≤ SUMMARIZE_MAX_CHARS 字的條列摘要。"""
     if not older.strip():
         return ""
@@ -250,13 +255,14 @@ async def _summarize_async(older: str) -> str:
         older,
         temperature=0.1,
         max_tokens=800,
+        engine=engine,
     )
     return content.strip()
 
 
-async def summarize(transcript: str) -> str:
+async def summarize(transcript: str, *, engine: str | None = None) -> str:
     """對外：把一段逐字稿壓成條列重點（供 /api/digest）。"""
-    return await _summarize_async((transcript or "").strip())
+    return await _summarize_async((transcript or "").strip(), engine=engine)
 
 
 # ── 會議記錄（結束會議時產一份完整結構化紀錄）────────────────────────────────
@@ -281,7 +287,9 @@ MINUTES_SYSTEM_PROMPT = """你是專業會議記錄助理。會議已結束，�
 - 不要客套話、不要前言結語、不要重複逐字稿原文，只輸出上述四段 Markdown。"""
 
 
-async def generate_minutes(transcript: str, context: str | None = None) -> str:
+async def generate_minutes(
+    transcript: str, context: str | None = None, *, engine: str | None = None
+) -> str:
     """對外：把整場逐字稿整理成結構化會議記錄 Markdown（供 /api/minutes）。"""
     text = (transcript or "").strip()
     if not text:
@@ -295,6 +303,7 @@ async def generate_minutes(transcript: str, context: str | None = None) -> str:
         user_content,
         temperature=0.2,
         max_tokens=1500,
+        engine=engine,
     )
     return content.strip()
 
@@ -366,7 +375,7 @@ _ACTION_PLACEHOLDER_FIELDS = {
 
 
 async def extract_action_items(
-    transcript: str, context: str | None = None
+    transcript: str, context: str | None = None, *, engine: str | None = None
 ) -> list[dict[str, str]]:
     """對外：從逐字稿抽出結構化待辦（供歸檔時寫入 action_items 表）。
 
@@ -385,6 +394,7 @@ async def extract_action_items(
             user_content,
             temperature=0.1,
             max_tokens=800,
+            engine=engine,
         )
     except Exception:  # noqa: BLE001 — 待辦抽取失敗不影響歸檔
         logger.exception("extract_action_items LLM failed")
@@ -401,7 +411,7 @@ TITLE_SYSTEM_PROMPT = """你是會議記錄助理。根據提供的會議逐字�
 - 只輸出標題本身一行，不要任何解釋、引號、前綴。"""
 
 
-async def generate_title(transcript: str) -> str:
+async def generate_title(transcript: str, *, engine: str | None = None) -> str:
     """對外：用逐字稿產一句會議標題（供 /api/title 預填儲存表單）。"""
     text = (transcript or "").strip()
     if not text:
@@ -411,6 +421,7 @@ async def generate_title(transcript: str) -> str:
         text,
         temperature=0.3,
         max_tokens=40,
+        engine=engine,
     )
     # 防 LLM 回多行 / 引號 / 句尾標點，取第一行去殼
     title = content.strip().splitlines()[0].strip() if content.strip() else ""
@@ -472,11 +483,30 @@ def build_chat_messages(
     return out
 
 
-async def stream_chat(messages: list[dict[str, str]]) -> AsyncIterator[str]:
-    """OpenAI-compatible streaming chat completion；逐段 yield content delta 文字。
+def _flatten_chat_for_claude(messages: list[dict[str, str]]) -> tuple[str, str]:
+    """把 build_chat_messages 的結果拆成 (system, 單輪 prompt)；多輪歷史以逐行對話帶入。"""
+    system = "\n\n".join(m["content"] for m in messages if m.get("role") == "system")
+    turns = [m for m in messages if m.get("role") in ("user", "assistant")]
+    if len(turns) == 1:
+        return system, turns[0]["content"]
+    lines = [f"{'使用者' if m['role'] == 'user' else 'AI'}：{m['content']}" for m in turns]
+    prompt = "以下是到目前為止的對話，請以 AI 身分回覆最後一則使用者訊息。\n\n" + "\n\n".join(lines)
+    return system, prompt
+
+
+async def stream_chat(
+    messages: list[dict[str, str]], *, engine: str | None = None
+) -> AsyncIterator[str]:
+    """Streaming chat completion；逐段 yield content delta 文字。
 
     上層（routes）負責把 delta 包成 SSE。本函式只處理「打 LLM、解 stream、吐文字」。
     """
+    if engine == ENGINE_CLAUDE:
+        system, prompt = _flatten_chat_for_claude(messages)
+        async for delta in claude_client.stream(system, prompt):
+            yield delta
+        return
+
     headers = {"Content-Type": "application/json"}
     if LLM_API_KEY:
         headers["Authorization"] = f"Bearer {LLM_API_KEY}"
@@ -601,6 +631,8 @@ async def generate_questions(
     context_hint: str | None = None,
     asked_questions: list[str] | None = None,
     recent_chat: list[dict[str, str]] | None = None,
+    *,
+    engine: str | None = None,
 ) -> dict[str, Any]:
     """產生 3-5 個追問問題（聚焦最新發言）。
 
@@ -644,7 +676,7 @@ async def generate_questions(
         )
         truncated = True
     elif has_older:
-        summary = await _summarize_async(older_transcript.strip())
+        summary = await _summarize_async(older_transcript.strip(), engine=engine)
         new_summary = summary
         context = RECENT_WITH_PRIOR_TEMPLATE.format(prior=summary, recent=text)
         truncated = True
@@ -654,7 +686,7 @@ async def generate_questions(
     else:
         recent = text[-WINDOW_RECENT_CHARS:]
         older = text[:-WINDOW_RECENT_CHARS]
-        summary = await _summarize_async(older)
+        summary = await _summarize_async(older, engine=engine)
         new_summary = summary
         context = RECENT_WITH_PRIOR_TEMPLATE.format(prior=summary, recent=recent)
         truncated = True
@@ -681,7 +713,7 @@ async def generate_questions(
 
     if context_hint and context_hint.strip():
         user_prompt = CONTEXT_BLOCK_TEMPLATE.format(context=context_hint.strip()) + user_prompt
-    raw = await _chat_completion(SYSTEM_PROMPT, user_prompt)
+    raw = await _chat_completion(SYSTEM_PROMPT, user_prompt, engine=engine)
     questions = parse_questions_json(raw)
 
     return {
