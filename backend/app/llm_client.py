@@ -452,7 +452,7 @@ def build_chat_messages(
 ) -> list[dict[str, str]]:
     """把脈絡（逐字稿／背景／已產問）+ 對話歷史組成 chat messages。
 
-    脈絡併進「唯一一則 system」再接對話歷史 —— 線上 LLM（Breeze2 chat template）
+    脈絡併進「唯一一則 system」再接對話歷史 —— 線上 LLM（gemma chat template）
     遇到兩則 system 會直接 500，system 只能有一則。
     """
     asked_clean = [q.strip() for q in (asked_questions or []) if q and q.strip()]

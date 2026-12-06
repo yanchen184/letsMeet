@@ -2,204 +2,210 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F5F7" />
   <title>letsMeet</title>
-  <link rel="stylesheet" href="assets/style.css?v=ctx1" />
+  <link rel="stylesheet" href="assets/style.css?v=apple2" />
 </head>
-<body>
-  <header class="bar">
-    <div class="bar-inner">
-      <span class="logo">letsMeet</span>
-      <span class="app-version" title="版本">v1.6.0</span>
-      <div class="session-meter" aria-label="會議狀態">
-        <span id="connState" class="badge offline">待機</span>
-        <span id="elapsed" class="elapsed" aria-label="已錄時間">00:00:00</span>
-        <span class="waveform" aria-hidden="true">
-          <span></span><span></span><span></span><span></span><span></span><span></span>
-        </span>
-      </div>
-      <span class="pin-status" title="儲存會議時可設定四位 PIN">PIN 保護</span>
-      <button id="btnHistory" class="btn ghost top-history" type="button">歷史會議</button>
+<body data-view="transcript">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 24 24"><g fill="currentColor"><rect x="1" y="9" width="2.2" height="6" rx="1.1"/><rect x="5.4" y="6" width="2.2" height="12" rx="1.1"/><rect x="9.8" y="2" width="2.2" height="20" rx="1.1"/><rect x="14.2" y="6" width="2.2" height="12" rx="1.1"/><rect x="18.6" y="9" width="2.2" height="6" rx="1.1"/></g></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M16.5 3.5l4 4L8 20H4v-4L16.5 3.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></g></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></g></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14V3M8 7l4-4 4 4"/><path d="M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/></g></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></g></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5c.5 5.6 4.9 10 10.5 10.5-5.6.5-10 4.9-10.5 10.5C11.5 16.9 7.1 12.5 1.5 12 7.1 11.5 11.5 7.1 12 1.5z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M3.5 4.5 21 12 3.5 19.5 6.5 12zM6.5 12H13"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <span class="logo"><svg class="logo-mark"><use href="#i-logo"/></svg>letsMeet</span>
+    <label class="title-field">
+      <input id="meetingTitle" class="title-input" type="text" maxlength="80"
+             placeholder="未命名會議" aria-label="會議標題" />
+      <svg class="title-pencil" aria-hidden="true"><use href="#i-pencil"/></svg>
+    </label>
+    <div class="topbar-actions">
+      <button id="btnHistory" class="pill-btn" type="button">
+        <svg class="ico mobile-only" aria-hidden="true"><use href="#i-clock"/></svg>歷史會議
+      </button>
+      <details class="menu">
+        <summary class="icon-btn" aria-label="更多">
+          <svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg>
+        </summary>
+        <div class="menu-pop" role="menu">
+          <button id="btnAbout" class="menu-item" type="button">關於 letsMeet</button>
+          <button id="btnClear" class="menu-item menu-item--danger" type="button"
+                  title="清空逐字稿與問題，需要點兩次確認">清空</button>
+        </div>
+      </details>
     </div>
   </header>
 
   <main class="app-shell">
-    <section class="controls" role="group" aria-label="錄音控制">
-      <button id="btnStart" class="btn primary rail-action" type="button">
-        <span aria-hidden="true">◉</span>
-        錄音
-      </button>
-      <button id="btnStop" class="btn rail-action" type="button" disabled>
-        <span aria-hidden="true">■</span>
-        停止
-      </button>
-      <button id="btnUpload" class="btn rail-action" type="button"
-              title="上傳既有錄音檔(WAV/MP3/M4A…),整檔轉錄成逐字稿後照樣產問分析">
-        <span aria-hidden="true">⇪</span>
-        上傳音檔
+    <section class="dock" role="group" aria-label="錄音控制">
+      <div class="rec-pill">
+        <button id="btnStart" class="rec-btn rec-btn--start" type="button" aria-label="開始錄音">錄音</button>
+        <button id="btnStop" class="rec-btn rec-btn--stop" type="button" aria-label="停止" disabled>停止</button>
+        <span id="elapsed" class="elapsed" aria-label="已錄時間">00:00</span>
+        <span class="waveform" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </span>
+        <span class="rec-status"><span id="connState" class="badge offline">待機</span><span class="rec-model"> · Breeze-ASR</span></span>
+      </div>
+      <button id="btnUpload" class="pill-btn dock-btn" type="button"
+              title="上傳既有錄音檔（WAV/MP3/M4A…），整檔轉錄成逐字稿後照樣產問分析">
+        <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg><span>上傳<span class="desktop-only">音檔</span></span>
       </button>
       <input id="uploadAudioInput" type="file"
              accept="audio/*,video/mp4,video/webm,.wav,.mp3,.m4a,.aac,.ogg,.opus,.webm,.mp4,.flac"
              hidden />
-      <button id="btnAsk" class="btn rail-action" type="button" disabled
-              title="逐字稿至少要 3 行才能產出有意義的問題">
-        <span aria-hidden="true">✦</span>
-        產生問題
+      <button id="btnDownload" class="pill-btn dock-btn" type="button" title="匯出 Markdown">
+        <svg class="ico" aria-hidden="true"><use href="#i-share"/></svg><span>匯出</span>
       </button>
-      <label id="autoAskToggle" class="toggle rail-action" title="每累積數行逐字稿,自動產出追問">
-        <input id="chkAutoAsk" type="checkbox" checked />
-        <span aria-hidden="true">✧</span>
-        自動產問
-      </label>
-      <button id="btnDownload" class="btn ghost rail-action" type="button">
-        <span aria-hidden="true">↓</span>
-        匯出 .md
-      </button>
-      <button id="btnSaveMeeting" class="btn rail-action" type="button" disabled>
-        <span aria-hidden="true">▣</span>
-        儲存會議
-      </button>
-      <button id="btnAbout" class="btn ghost rail-action" type="button"
-              title="了解 letsMeet 的功能、資料處理與技術細節">
-        <span aria-hidden="true">?</span>
-        關於 letsMeet
-      </button>
-      <button id="btnClear" class="btn danger-ghost rail-action" type="button"
-              title="清空逐字稿與問題,需要點兩次確認">
-        <span aria-hidden="true">×</span>
-        清空
+      <button id="btnSaveMeeting" class="pill-btn dock-btn" type="button" disabled title="儲存到歷史會議">
+        <svg class="ico" aria-hidden="true"><use href="#i-save"/></svg><span>儲存</span>
       </button>
     </section>
 
+    <nav class="seg" role="tablist" aria-label="切換內容">
+      <button class="seg-btn" type="button" role="tab" data-view="transcript" aria-selected="true">逐字稿</button>
+      <button class="seg-btn" type="button" role="tab" data-view="questions" aria-selected="false">建議追問<span id="questionsBadge" class="seg-badge" hidden>0</span></button>
+      <button class="seg-btn" type="button" role="tab" data-view="context" aria-selected="false">背景</button>
+    </nav>
+
     <div class="cockpit">
-      <section class="panel context-panel" aria-labelledby="h-context">
-        <div class="panel-head">
+      <section class="card context-panel" aria-labelledby="h-context">
+        <div class="card-head">
           <h2 id="h-context">會議背景</h2>
-          <p class="panel-subtitle">點擊展開設定角色與會議目標</p>
-          <button id="btnContextToggle" class="context-toggle" type="button"
-                  aria-expanded="false" aria-controls="contextBody">展開</button>
         </div>
-        <div id="contextBody" class="context-body" hidden>
-          <div class="preset-row" role="group" aria-label="背景範本">
-            <span class="preset-label">背景範本</span>
-            <span id="tplList" class="tpl-list"></span>
-            <span class="tpl-actions">
-              <button id="btnTplSave" class="tpl-action" type="button"
-                      title="把下方兩欄內容存成一個新範本">＋ 存成範本</button>
-              <button id="btnTplUpdate" class="tpl-action" type="button" disabled
-                      title="用下方兩欄內容覆蓋選中的範本">更新</button>
-              <button id="btnTplDelete" class="tpl-action tpl-action-danger" type="button" disabled
-                      title="刪除選中的範本">刪除</button>
-            </span>
-          </div>
-          <div class="context-grid">
-            <label class="context-field">
-              <span class="context-sublabel">我的角色與重點</span>
-              <textarea id="contextHint" class="context-input" rows="3"
-                placeholder="例如：我是採購方，重點在價格、交期與保固。"></textarea>
-            </label>
-            <label class="context-field">
-              <span class="context-sublabel">會議資訊</span>
-              <textarea id="meetingInfo" class="context-input" rows="3"
-                placeholder="例如：今天跟甲方確認驗收標準與交期，目標是敲定第一期交付範圍。"></textarea>
-            </label>
+        <div id="contextBody" class="context-body">
+          <div id="tplList" class="tpl-list" role="group" aria-label="背景範本"></div>
+          <label class="field">
+            <span class="field-label">我的角色與重點</span>
+            <textarea id="contextHint" class="input" rows="3"
+              placeholder="例如：我是採購方，重點在價格、交期與保固。"></textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">會議資訊</span>
+            <textarea id="meetingInfo" class="input" rows="4"
+              placeholder="例如：今天跟甲方確認驗收標準與交期。"></textarea>
+          </label>
+          <div class="tpl-actions">
+            <button id="btnTplSave" class="link-btn" type="button"
+                    title="把上方兩欄內容存成一個新範本">存成範本</button>
+            <button id="btnTplUpdate" class="link-btn" type="button" disabled
+                    title="用上方兩欄內容覆蓋選中的範本">更新範本</button>
+            <button id="btnTplDelete" class="link-btn link-btn--danger" type="button" disabled
+                    title="刪除選中的範本">刪除範本</button>
           </div>
         </div>
       </section>
 
-      <section class="panel transcript-panel" aria-labelledby="h-transcript">
-        <div class="panel-head">
-          <h2 id="h-transcript">重點摘要與逐字稿</h2>
-          <button id="btnAskRange" class="btn-inline" type="button" hidden
-                  title="只針對選取的逐字稿區間產生問題">問選取區間</button>
-          <button id="btnClearSel" class="btn-inline ghost-inline" type="button" hidden
-                  title="取消選取">取消選取</button>
-          <span id="transcriptStat" class="stat">—</span>
-        </div>
-
-        <div id="digestArea" class="digest-area" hidden>
-          <div class="digest-head">
-            <span class="digest-title">重點摘要</span>
-            <span class="digest-hint">產問時自動整理・點擊段落可修改</span>
+      <div class="center-stack">
+        <section class="card transcript-panel" aria-labelledby="h-transcript">
+          <div class="card-head">
+            <h2 id="h-transcript">逐字稿</h2>
+            <span class="head-tools">
+              <button id="btnAskRange" class="link-btn" type="button" hidden
+                      title="只針對選取的逐字稿區間產生問題">問選取區間</button>
+              <button id="btnClearSel" class="link-btn link-btn--muted" type="button" hidden>取消選取</button>
+              <span class="live-dot">即時</span>
+              <span id="transcriptStat" class="stat"></span>
+            </span>
           </div>
-          <div id="digestList" class="digest-list"></div>
-        </div>
 
-        <details id="transcriptDetails" class="transcript-details" open>
-          <summary class="transcript-summary">完整逐字稿</summary>
+          <details id="digestArea" class="digest" open hidden>
+            <summary class="digest-head">
+              <span class="digest-title">重點摘要</span>
+              <svg class="digest-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+            </summary>
+            <div id="digestList" class="digest-list"></div>
+          </details>
+
           <div id="transcript" class="transcript" aria-live="polite">
             <p class="placeholder">
               按「錄音」開始即時轉錄。音訊會傳送至內網伺服器處理，不會送往外部雲端服務。
             </p>
           </div>
-        </details>
-      </section>
-
-      <section id="minutesPanel" class="panel minutes-panel" aria-labelledby="h-minutes" hidden>
-        <div class="panel-head">
-          <h2 id="h-minutes">會議記錄</h2>
-          <span id="minutesStat" class="stat">—</span>
-        </div>
-        <div id="minutesBody" class="minutes-body" aria-live="polite"></div>
-        <div class="minutes-actions">
-          <button id="btnDownloadMinutes" class="btn primary" type="button" disabled>下載會議記錄 (.md)</button>
-          <button id="btnEditMinutes" class="btn ghost" type="button" disabled
-                  title="直接修改會議記錄內容，存檔後的下載會用修改版">編輯</button>
-          <button id="btnRegenMinutes" class="btn ghost" type="button" disabled
-                  title="重新讓 AI 整理整場逐字稿">重新整理</button>
-        </div>
-      </section>
-
-      <aside class="side-stack" aria-label="AI 輔助區">
-        <section class="panel questions-panel" aria-labelledby="h-questions">
-          <div class="panel-head">
-            <h2 id="h-questions">建議追問</h2>
-            <span id="questionsStat" class="stat">—</span>
-          </div>
-          <div id="questions" class="questions">
-            <p class="placeholder">按「產生問題」由 AI 從逐字稿產出 3–5 個追問。</p>
-          </div>
         </section>
 
-        <section class="panel chat-panel" aria-labelledby="h-chat">
-          <div class="panel-head">
-            <h2 id="h-chat">問 AI</h2>
-            <span id="chatStat" class="stat">—</span>
+        <section id="minutesPanel" class="card minutes-panel" aria-labelledby="h-minutes" hidden>
+          <div class="card-head">
+            <h2 id="h-minutes">會議記錄</h2>
+            <span id="minutesStat" class="stat">—</span>
+          </div>
+          <div id="minutesBody" class="minutes-body" aria-live="polite"></div>
+          <div class="minutes-actions">
+            <button id="btnDownloadMinutes" class="btn btn--primary" type="button" disabled>下載會議記錄</button>
+            <button id="btnEditMinutes" class="btn" type="button" disabled
+                    title="直接修改會議記錄內容，存檔後的下載會用修改版">編輯</button>
+            <button id="btnRegenMinutes" class="btn" type="button" disabled
+                    title="重新讓 AI 整理整場逐字稿">重新整理</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="card side-panel" aria-labelledby="h-questions">
+        <div class="card-head">
+          <h2 id="h-questions"><svg class="sparkle" aria-hidden="true"><use href="#i-sparkle"/></svg>建議追問</h2>
+          <span class="head-tools">
+            <span id="questionsStat" class="stat"></span>
+            <button id="btnAsk" class="link-btn" type="button" disabled
+                    title="逐字稿至少要 3 行才能產出有意義的問題">產生問題</button>
+          </span>
+        </div>
+        <label id="autoAskToggle" class="switch" title="每累積數行逐字稿，自動產出追問">
+          <input id="chkAutoAsk" type="checkbox" checked />
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>自動產問</span>
+        </label>
+        <div id="questions" class="questions">
+          <p class="placeholder">按「產生問題」由 AI 從逐字稿產出 3–5 個追問。</p>
+        </div>
+
+        <div class="chat">
+          <div class="chat-head">
+            <h3 id="h-chat">問 AI</h3>
+            <span id="chatStat" class="stat"></span>
           </div>
           <div id="chatLog" class="chat-log" aria-live="polite">
-            <p class="placeholder">
-              隨時問 AI 剛剛逐字稿講了什麼，或一起討論接下來該怎麼問。
-            </p>
+            <p class="placeholder">隨時問 AI 剛剛逐字稿講了什麼，或一起討論接下來該怎麼問。</p>
           </div>
           <form id="chatForm" class="chat-form">
-            <textarea id="chatInput" class="chat-input" rows="2"
-              placeholder="例如：幫我整理決議事項。Enter 送出，Shift+Enter 換行。"></textarea>
-            <button id="chatSend" class="btn primary" type="submit" aria-label="送出">➤</button>
+            <textarea id="chatInput" class="chat-input" rows="1" aria-labelledby="h-chat"
+              placeholder="問 AI，Enter 送出"></textarea>
+            <button id="chatSend" class="send-btn" type="submit" aria-label="送出">
+              <svg class="ico" aria-hidden="true"><use href="#i-send"/></svg>
+            </button>
           </form>
-        </section>
-      </aside>
+        </div>
+      </section>
+    </div>
 
-      <div id="saveMeetingForm" class="save-meeting-form" hidden>
-        <div class="save-meeting-form__row">
-          <label class="save-meeting-form__label" for="saveMeetingTitle">
-            標題
-            <span id="titleAiBadge" class="title-ai-badge" hidden>✦ AI 產生標題中…</span>
-          </label>
-          <input id="saveMeetingTitle" class="save-meeting-form__input" type="text" placeholder="這場會議的標題" />
-        </div>
-        <div class="save-meeting-form__row">
-          <label class="save-meeting-form__label" for="saveMeetingOwner">填寫者</label>
-          <input id="saveMeetingOwner" class="save-meeting-form__input" type="text" placeholder="你的名字" />
-        </div>
-        <div class="save-meeting-form__row">
-          <label class="save-meeting-form__label" for="saveMeetingPin">PIN</label>
-          <input id="saveMeetingPin" class="save-meeting-form__input pin-input" type="text"
-                 inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="選填 4 位數" />
-        </div>
-        <div class="save-meeting-form__actions">
-          <button id="btnSaveMeetingConfirm" class="btn primary" type="button">確認儲存</button>
-          <button id="btnSaveMeetingCancel" class="btn ghost" type="button">取消</button>
-          <span id="saveMeetingMsg" class="save-meeting-form__msg" hidden></span>
+    <div id="saveMeetingForm" class="save-sheet" hidden>
+      <div class="save-sheet__panel" role="dialog" aria-labelledby="saveSheetTitle">
+        <h2 id="saveSheetTitle">儲存會議</h2>
+        <label class="field" for="saveMeetingTitle">
+          <span class="field-label">標題 <span id="titleAiBadge" class="title-ai-badge" hidden>AI 產生標題中…</span></span>
+          <input id="saveMeetingTitle" class="input" type="text" placeholder="這場會議的標題" />
+        </label>
+        <label class="field" for="saveMeetingOwner">
+          <span class="field-label">填寫者</span>
+          <input id="saveMeetingOwner" class="input" type="text" placeholder="你的名字" />
+        </label>
+        <label class="field" for="saveMeetingPin">
+          <span class="field-label">PIN（選填，4 位數；設定後查看內容需輸入）</span>
+          <input id="saveMeetingPin" class="input pin-input" type="text"
+                 inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="例如 1234" />
+        </label>
+        <span id="saveMeetingMsg" class="save-meeting-form__msg" hidden></span>
+        <div class="save-sheet__actions">
+          <button id="btnSaveMeetingCancel" class="btn" type="button">取消</button>
+          <button id="btnSaveMeetingConfirm" class="btn btn--primary" type="button">儲存</button>
         </div>
       </div>
     </div>
@@ -217,7 +223,7 @@
             <button class="history-tab" type="button" data-tab="actions" role="tab" aria-selected="false">待辦追蹤</button>
           </div>
           <div class="history-tabpanel" data-panel="meetings">
-            <input class="history-filter" type="text" placeholder="全文搜尋：標題、摘要、逐字稿、會議記錄、追問" />
+            <input class="history-filter" type="text" placeholder="搜尋標題、摘要、逐字稿、會議記錄" />
             <ul class="history-list"></ul>
           </div>
           <div class="history-tabpanel" data-panel="actions" hidden>
@@ -328,11 +334,13 @@
 
   <footer class="app-footer">
     <span class="app-footer__models" id="modelInfo">
-      <span class="model-chip" title="即時逐字稿模型">逐字稿 <code id="asrModel">—</code></span>
-      <span class="model-chip" title="產問／摘要／問 AI 模型">AI <code id="llmModel">—</code></span>
+      <span class="model-chip" title="即時逐字稿模型"><code id="asrModel">—</code></span>
+      <span aria-hidden="true">·</span>
+      <span class="model-chip" title="產問／摘要／問 AI 模型"><code id="llmModel">—</code></span>
+      <span class="app-version">v2.0.0</span>
     </span>
   </footer>
 
-  <script src="assets/app.js?v=ctx1"></script>
+  <script src="assets/app.js?v=apple2"></script>
 </body>
 </html>
