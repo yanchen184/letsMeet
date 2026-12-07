@@ -347,7 +347,7 @@ data: [DONE]
 
 ## 設定
 
-`docker-compose.yml` / `.env` 可調:
+`docker-compose.yml` / `.env` 可調。下表變數都已在 `docker-compose.yml` 的 `backend.environment` 以 `${變數:-預設值}` 映射,寫進 `.env` 後 `docker compose up -d` 即生效:
 
 | Env | 預設 | 說明 |
 |---|---|---|
