@@ -140,6 +140,42 @@ button:disabled { cursor: not-allowed; }
 .pill-btn:active:not(:disabled) { transform: scale(0.97); }
 .pill-btn:disabled { opacity: 0.45; }
 
+.engine-field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 45px;
+  padding: 0 38px 0 19px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  font-size: 17px;
+  white-space: nowrap;
+}
+.engine-field:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
+.engine-field__label { color: var(--text-2); font-size: 13px; font-weight: 500; margin-right: 8px; }
+.engine-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.engine-select:focus { outline: none; }
+.engine-select:disabled { color: var(--text-3); cursor: default; }
+.engine-field__chevron {
+  position: absolute;
+  right: 14px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-2);
+  pointer-events: none;
+}
+
 .icon-btn {
   display: grid;
   place-items: center;
@@ -1106,6 +1142,9 @@ body.is-recording .transcript .line:last-child .x::after {
   .topbar-actions { grid-area: actions; height: 53px; padding-right: 9px; gap: 6px; }
   .topbar-actions .pill-btn { height: 35px; padding: 0 12px; font-size: 14px; gap: 5px; }
   .topbar-actions .pill-btn .ico { width: 18px; height: 18px; color: var(--blue); }
+  .engine-field { height: 35px; padding: 0 30px 0 12px; font-size: 14px; }
+  .engine-field__label { display: none; }
+  .engine-field__chevron { right: 10px; width: 14px; height: 14px; }
   .icon-btn { width: 35px; height: 35px; }
   .icon-btn .ico { width: 19px; height: 19px; }
 

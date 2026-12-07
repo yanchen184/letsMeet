@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Header, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -41,6 +41,8 @@ from app.config import (
     UPLOAD_MAX_BYTES,
     WHISPER_CPP_URL,
 )
+from app.claude_client import ClaudeError, ClaudeTimeoutError
+from app.engine import EngineUnavailableError, default_engine, engines, resolve_engine
 from app.llm_client import (
     LLMOutputFormatError,
     build_chat_messages,
@@ -57,6 +59,25 @@ from app import db
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api")
+
+_LLM_TIMEOUT_ERRORS = (httpx.TimeoutException, ClaudeTimeoutError)
+_LLM_SERVICE_ERRORS = (httpx.HTTPError, ClaudeError)
+
+
+def _resolve_engine_or_400(requested: str | None, request_id: str) -> str | JSONResponse:
+    """把 X-LLM-Engine header 轉成引擎代碼；未設定或不支援回 400。"""
+    try:
+        return resolve_engine(requested)
+    except EngineUnavailableError as exc:
+        return JSONResponse(
+            {"error": str(exc)}, status_code=400, headers={"X-Request-Id": request_id}
+        )
+
+
+@router.get("/engines", response_model=None)
+async def list_engines() -> JSONResponse:
+    """前端模型選單用：可選引擎、是否已設定、預設引擎。"""
+    return JSONResponse({"engines": engines(), "default": default_engine()})
 
 
 # ──────────────────────────────────────────
@@ -148,10 +169,15 @@ class QuestionsRequest(BaseModel):
 
 
 @router.post("/questions", response_model=None)
-async def questions(req: QuestionsRequest) -> JSONResponse:
+async def questions(
+    req: QuestionsRequest, x_llm_engine: str | None = Header(default=None)
+) -> JSONResponse:
     """從逐字稿產生 3-5 個乙方視角的追問問題。"""
     request_id = uuid.uuid4().hex
     started = time.perf_counter()
+    engine = _resolve_engine_or_400(x_llm_engine, request_id)
+    if isinstance(engine, JSONResponse):
+        return engine
 
     if not (req.transcript or "").strip():
         return JSONResponse(
@@ -168,6 +194,7 @@ async def questions(req: QuestionsRequest) -> JSONResponse:
             context_hint=req.context,
             asked_questions=req.asked_questions,
             recent_chat=req.recent_chat,
+            engine=engine,
         )
     except LLMOutputFormatError as exc:
         logger.warning("LLM output parse failed [%s]: %s", request_id, exc)
@@ -176,14 +203,14 @@ async def questions(req: QuestionsRequest) -> JSONResponse:
             status_code=502,
             headers={"X-Request-Id": request_id},
         )
-    except httpx.TimeoutException:
+    except _LLM_TIMEOUT_ERRORS:
         logger.exception("LLM timeout [%s]", request_id)
         return JSONResponse(
             {"error": "LLM 回應超時，請稍後再試"},
             status_code=504,
             headers={"X-Request-Id": request_id},
         )
-    except httpx.HTTPError as exc:
+    except _LLM_SERVICE_ERRORS as exc:
         logger.exception("LLM HTTP error [%s]: %s", request_id, exc)
         return JSONResponse(
             {"error": "LLM 服務暫時不可用"},
@@ -215,9 +242,14 @@ class DigestRequest(BaseModel):
 
 
 @router.post("/digest", response_model=None)
-async def digest(req: DigestRequest) -> JSONResponse:
+async def digest(
+    req: DigestRequest, x_llm_engine: str | None = Header(default=None)
+) -> JSONResponse:
     """把一段逐字稿壓成條列重點摘要（產問時前端順手呼叫，原文折疊只看摘要）。"""
     request_id = uuid.uuid4().hex
+    engine = _resolve_engine_or_400(x_llm_engine, request_id)
+    if isinstance(engine, JSONResponse):
+        return engine
     if not (req.transcript or "").strip():
         return JSONResponse(
             {"error": "transcript 不可為空"},
@@ -225,15 +257,15 @@ async def digest(req: DigestRequest) -> JSONResponse:
             headers={"X-Request-Id": request_id},
         )
     try:
-        summary = await summarize(req.transcript)
-    except httpx.TimeoutException:
+        summary = await summarize(req.transcript, engine=engine)
+    except _LLM_TIMEOUT_ERRORS:
         logger.exception("digest LLM timeout [%s]", request_id)
         return JSONResponse(
             {"error": "摘要回應超時，請稍後再試"},
             status_code=504,
             headers={"X-Request-Id": request_id},
         )
-    except httpx.HTTPError as exc:
+    except _LLM_SERVICE_ERRORS as exc:
         logger.exception("digest LLM HTTP error [%s]: %s", request_id, exc)
         return JSONResponse(
             {"error": "摘要服務暫時不可用"},
@@ -249,9 +281,14 @@ class MinutesRequest(BaseModel):
 
 
 @router.post("/minutes", response_model=None)
-async def minutes(req: MinutesRequest) -> JSONResponse:
+async def minutes(
+    req: MinutesRequest, x_llm_engine: str | None = Header(default=None)
+) -> JSONResponse:
     """結束會議時，把整場逐字稿整理成一份結構化會議記錄 Markdown。"""
     request_id = uuid.uuid4().hex
+    engine = _resolve_engine_or_400(x_llm_engine, request_id)
+    if isinstance(engine, JSONResponse):
+        return engine
     if not (req.transcript or "").strip():
         return JSONResponse(
             {"error": "transcript 不可為空"},
@@ -259,15 +296,15 @@ async def minutes(req: MinutesRequest) -> JSONResponse:
             headers={"X-Request-Id": request_id},
         )
     try:
-        doc = await generate_minutes(req.transcript, req.context)
-    except httpx.TimeoutException:
+        doc = await generate_minutes(req.transcript, req.context, engine=engine)
+    except _LLM_TIMEOUT_ERRORS:
         logger.exception("minutes LLM timeout [%s]", request_id)
         return JSONResponse(
             {"error": "會議記錄產生超時，請稍後再試"},
             status_code=504,
             headers={"X-Request-Id": request_id},
         )
-    except httpx.HTTPError as exc:
+    except _LLM_SERVICE_ERRORS as exc:
         logger.exception("minutes LLM HTTP error [%s]: %s", request_id, exc)
         return JSONResponse(
             {"error": "會議記錄服務暫時不可用"},
@@ -406,10 +443,15 @@ class ActionExtractRequest(BaseModel):
 
 @router.post("/meetings/{meeting_id}/action-items", response_model=None)
 async def extract_action_items_endpoint(
-    meeting_id: int, req: ActionExtractRequest
+    meeting_id: int,
+    req: ActionExtractRequest,
+    x_llm_engine: str | None = Header(default=None),
 ) -> JSONResponse:
     """從逐字稿抽出結構化待辦，覆寫存進該會議（供歸檔後補待辦）。"""
     request_id = uuid.uuid4().hex
+    engine = _resolve_engine_or_400(x_llm_engine, request_id)
+    if isinstance(engine, JSONResponse):
+        return engine
     meeting = db.get_meeting(DB_PATH, meeting_id)
     if meeting is None:
         return JSONResponse(
@@ -424,7 +466,7 @@ async def extract_action_items_endpoint(
             status_code=401,
             headers={"X-Request-Id": request_id},
         )
-    items = await extract_action_items(req.transcript, req.context)
+    items = await extract_action_items(req.transcript, req.context, engine=engine)
     saved = db.replace_action_items(DB_PATH, meeting_id, items)
     logger.info(
         "action items extracted [%s] meeting=%d n=%d",
@@ -657,7 +699,9 @@ class ChatRequest(BaseModel):
 
 
 @router.post("/chat", response_model=None)
-async def chat(req: ChatRequest) -> StreamingResponse | JSONResponse:
+async def chat(
+    req: ChatRequest, x_llm_engine: str | None = Header(default=None)
+) -> StreamingResponse | JSONResponse:
     """與 AI 即時對談（SSE streaming）。逐 token 以 `data:` 推回前端。
 
     SSE 串流不便用 HTTP 狀態碼回錯誤；連線後的錯誤改以 `data: {"error": ...}` 推出。
@@ -669,6 +713,9 @@ async def chat(req: ChatRequest) -> StreamingResponse | JSONResponse:
             status_code=422,
             headers={"X-Request-Id": request_id},
         )
+    engine = _resolve_engine_or_400(x_llm_engine, request_id)
+    if isinstance(engine, JSONResponse):
+        return engine
 
     chat_messages = build_chat_messages(
         req.messages,
@@ -679,13 +726,13 @@ async def chat(req: ChatRequest) -> StreamingResponse | JSONResponse:
 
     async def _event_stream() -> Any:
         try:
-            async for delta in stream_chat(chat_messages):
+            async for delta in stream_chat(chat_messages, engine=engine):
                 yield f"data: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
             yield "data: [DONE]\n\n"
-        except httpx.TimeoutException:
+        except _LLM_TIMEOUT_ERRORS:
             logger.exception("chat LLM timeout [%s]", request_id)
             yield f"data: {json.dumps({'error': 'AI 回應超時'}, ensure_ascii=False)}\n\n"
-        except httpx.HTTPError as exc:
+        except _LLM_SERVICE_ERRORS as exc:
             logger.exception("chat LLM HTTP error [%s]: %s", request_id, exc)
             yield f"data: {json.dumps({'error': 'AI 服務暫時不可用'}, ensure_ascii=False)}\n\n"
 
@@ -705,9 +752,14 @@ class TitleRequest(BaseModel):
 
 
 @router.post("/title", response_model=None)
-async def title_endpoint(req: TitleRequest) -> JSONResponse:
+async def title_endpoint(
+    req: TitleRequest, x_llm_engine: str | None = Header(default=None)
+) -> JSONResponse:
     """用逐字稿產一句會議標題（供儲存表單自動預填，可被使用者覆寫）。"""
     request_id = uuid.uuid4().hex
+    engine = _resolve_engine_or_400(x_llm_engine, request_id)
+    if isinstance(engine, JSONResponse):
+        return engine
     transcript = (req.transcript or "").strip()
     if not transcript:
         return JSONResponse(
@@ -716,13 +768,13 @@ async def title_endpoint(req: TitleRequest) -> JSONResponse:
             headers={"X-Request-Id": request_id},
         )
     try:
-        title = await generate_title(transcript)
-    except httpx.TimeoutException:
+        title = await generate_title(transcript, engine=engine)
+    except _LLM_TIMEOUT_ERRORS:
         logger.exception("title LLM timeout [%s]", request_id)
         return JSONResponse(
             {"error": "標題產生超時"}, status_code=504, headers={"X-Request-Id": request_id}
         )
-    except (httpx.HTTPError, LLMOutputFormatError) as exc:
+    except (*_LLM_SERVICE_ERRORS, LLMOutputFormatError) as exc:
         logger.exception("title LLM error [%s]: %s", request_id, exc)
         return JSONResponse(
             {"error": "標題服務暫時不可用"}, status_code=502, headers={"X-Request-Id": request_id}

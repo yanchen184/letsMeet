@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     LLM_MAX_TOKENS: int = 1024
     LLM_TEMPERATURE: float = 0.2
     LLM_TIMEOUT: int = 240
+    # 前端模型選單上 vLLM 引擎顯示的名稱
+    LLM_LABEL: str = "gemma4"
+
+    # Claude 引擎：token 檔內容空白或檔案不存在時，Claude 選項標示未設定
+    CLAUDE_TOKEN_FILE: str = ""
+    CLAUDE_MODEL: str = ""
+    CLAUDE_TIMEOUT: int = 240
 
     # SQLite 持久層
     LETSMEET_DB_PATH: str = "/data/letsmeet.db"
@@ -106,6 +113,11 @@ LLM_API_KEY = settings.LLM_API_KEY
 LLM_MAX_TOKENS = settings.LLM_MAX_TOKENS
 LLM_TEMPERATURE = settings.LLM_TEMPERATURE
 LLM_TIMEOUT = settings.LLM_TIMEOUT
+LLM_LABEL = settings.LLM_LABEL
+
+CLAUDE_TOKEN_FILE = settings.CLAUDE_TOKEN_FILE
+CLAUDE_MODEL = settings.CLAUDE_MODEL
+CLAUDE_TIMEOUT = settings.CLAUDE_TIMEOUT
 
 WHISPER_CPP_URL = settings.WHISPER_CPP_URL
 WHISPER_CPP_LANGUAGE = settings.WHISPER_CPP_LANGUAGE

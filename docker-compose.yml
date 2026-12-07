@@ -18,6 +18,8 @@ services:
       - LLM_MODEL=${LLM_MODEL:-cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit}
       - LLM_TEMPERATURE=${LLM_TEMPERATURE:-0.2}
       - LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-1024}
+      # 前端模型選單上 vLLM 引擎的名稱
+      - LLM_LABEL=${LLM_LABEL:-gemma4 26B}
       - LETSMEET_DB_PATH=/data/letsmeet.db
     volumes:
       - letsmeet_data:/data

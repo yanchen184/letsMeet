@@ -109,6 +109,29 @@ docker compose up -d --build
 
 ---
 
+## AI 模型切換(Claude / gemma4)
+
+右上角「AI 模型」選單切換產問、摘要、問 AI、會議記錄、標題、待辦抽取所用的模型。
+
+| 引擎 | 設定 | 未設定時 |
+|------|------|---------|
+| `vllm` | `LLM_BASE_URL`、`LLM_MODEL`,選單名稱 `LLM_LABEL` | 選項停用 |
+| `claude` | `CLAUDE_TOKEN_FILE` 指向的檔案內容(`claude setup-token` 產生的 OAuth token),可選 `CLAUDE_MODEL` | 選項顯示「未設定」並停用,預設改用 `vllm` |
+
+- 前端以 `X-LLM-Engine: claude|vllm` header 指定引擎;沒帶時用預設(有 token 用 claude,否則 vllm)。
+- 指定的引擎未設定或不存在 → `400 {"error": "... 未設定"}`。
+- token 檔權限 600 時,容器內 `appuser` 的 uid 要等於檔案屬主:build arg `APP_UID`(見 `docker-compose.override.yml`)。
+
+### `GET /api/engines`
+
+```json
+{ "engines": [{ "code": "claude", "label": "Claude", "ready": false },
+              { "code": "vllm", "label": "gemma4 26B", "ready": true }],
+  "default": "vllm" }
+```
+
+---
+
 ## API
 
 ### `WS /api/stream`
