@@ -36,9 +36,20 @@ class Settings(BaseSettings):
     LLM_BASE_URL: str = "http://vllm-5090.wezoomtek.com.tw/v1"
     LLM_MODEL: str = "cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit"
     LLM_API_KEY: str = ""
-    LLM_MAX_TOKENS: int = 1024
     LLM_TEMPERATURE: float = 0.2
-    LLM_TIMEOUT: int = 240
+    # 各用途輸出上限（tokens）。每次呼叫都帶 max_tokens，避免長輸出佔住共用 vLLM 的併發位子。
+    LLM_MAX_TOKENS_QUESTIONS: int = 1024
+    LLM_MAX_TOKENS_SUMMARY: int = 800
+    LLM_MAX_TOKENS_MINUTES: int = 1500
+    LLM_MAX_TOKENS_ACTION_ITEMS: int = 800
+    LLM_MAX_TOKENS_TITLE: int = 40
+    LLM_MAX_TOKENS_CHAT: int = 1024
+    # 逾時（秒）：建立連線、等待回應（兩個 chunk 之間的讀取間隔）
+    LLM_CONNECT_TIMEOUT: float = 10.0
+    LLM_TIMEOUT: float = 120.0
+    # 503／429／其他 5xx、連線錯誤、逾時：首發之外最多重試幾次；第 n 次重試前等 base * 2^(n-1) 秒
+    LLM_MAX_RETRIES: int = 2
+    LLM_RETRY_BACKOFF_BASE: float = 1.0
     # 前端模型選單上 vLLM 引擎顯示的名稱
     LLM_LABEL: str = "gemma4"
 
@@ -110,9 +121,17 @@ BACKEND_VAD_SPEECH_PAD_MS = settings.BACKEND_VAD_SPEECH_PAD_MS
 LLM_BASE_URL = settings.LLM_BASE_URL
 LLM_MODEL = settings.LLM_MODEL
 LLM_API_KEY = settings.LLM_API_KEY
-LLM_MAX_TOKENS = settings.LLM_MAX_TOKENS
 LLM_TEMPERATURE = settings.LLM_TEMPERATURE
+LLM_MAX_TOKENS_QUESTIONS = settings.LLM_MAX_TOKENS_QUESTIONS
+LLM_MAX_TOKENS_SUMMARY = settings.LLM_MAX_TOKENS_SUMMARY
+LLM_MAX_TOKENS_MINUTES = settings.LLM_MAX_TOKENS_MINUTES
+LLM_MAX_TOKENS_ACTION_ITEMS = settings.LLM_MAX_TOKENS_ACTION_ITEMS
+LLM_MAX_TOKENS_TITLE = settings.LLM_MAX_TOKENS_TITLE
+LLM_MAX_TOKENS_CHAT = settings.LLM_MAX_TOKENS_CHAT
+LLM_CONNECT_TIMEOUT = settings.LLM_CONNECT_TIMEOUT
 LLM_TIMEOUT = settings.LLM_TIMEOUT
+LLM_MAX_RETRIES = settings.LLM_MAX_RETRIES
+LLM_RETRY_BACKOFF_BASE = settings.LLM_RETRY_BACKOFF_BASE
 LLM_LABEL = settings.LLM_LABEL
 
 CLAUDE_TOKEN_FILE = settings.CLAUDE_TOKEN_FILE

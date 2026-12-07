@@ -52,7 +52,8 @@ class TestDigest:
         assert resp.status_code == 502
 
     def test_llm_timeout_returns_504(self, client: TestClient, httpx_mock, llm_url: str) -> None:
-        httpx_mock.add_exception(httpx.ReadTimeout("timeout"))
+        for _ in range(3):  # 首發 + 2 次重試全部逾時
+            httpx_mock.add_exception(httpx.ReadTimeout("timeout"))
         resp = client.post("/api/digest", json={"transcript": "甲方說交期"})
         assert resp.status_code == 504
 
@@ -89,7 +90,8 @@ class TestMinutes:
         assert resp.status_code == 502
 
     def test_llm_timeout_returns_504(self, client: TestClient, httpx_mock, llm_url: str) -> None:
-        httpx_mock.add_exception(httpx.ReadTimeout("timeout"))
+        for _ in range(3):  # 首發 + 2 次重試全部逾時
+            httpx_mock.add_exception(httpx.ReadTimeout("timeout"))
         resp = client.post("/api/minutes", json={"transcript": "甲方說交期"})
         assert resp.status_code == 504
 
@@ -141,7 +143,8 @@ class TestChat:
         assert "data: [DONE]" in body
 
     def test_upstream_error_emitted_in_stream(self, client: TestClient, httpx_mock, llm_url: str) -> None:
-        httpx_mock.add_exception(httpx.ReadTimeout("timeout"))
+        for _ in range(3):  # 首發 + 2 次重試全部逾時
+            httpx_mock.add_exception(httpx.ReadTimeout("timeout"))
         resp = client.post(
             "/api/chat",
             json={"messages": [{"role": "user", "content": "嗨"}]},

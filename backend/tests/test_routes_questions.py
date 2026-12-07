@@ -131,7 +131,7 @@ class TestQuestionsErrorHandling:
         )
 
         assert resp.status_code == 502
-        assert "LLM" in resp.json()["error"]
+        assert "AI 服務" in resp.json()["error"]
 
     def test_llm_timeout_returns_504(
         self,
@@ -139,7 +139,8 @@ class TestQuestionsErrorHandling:
         httpx_mock,
         llm_url: str,
     ) -> None:
-        httpx_mock.add_exception(httpx.ReadTimeout("timeout"))
+        for _ in range(3):  # 首發 + 2 次重試全部逾時
+            httpx_mock.add_exception(httpx.ReadTimeout("timeout"))
 
         resp = client.post(
             "/api/questions",
