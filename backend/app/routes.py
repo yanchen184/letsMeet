@@ -46,6 +46,7 @@ from app.engine import EngineUnavailableError, default_engine, engines, resolve_
 from app.llm_client import (
     LLMOutputFormatError,
     build_chat_messages,
+    describe_llm_error,
     extract_action_items,
     generate_minutes,
     generate_questions,
@@ -62,6 +63,13 @@ router = APIRouter(prefix="/api")
 
 _LLM_TIMEOUT_ERRORS = (httpx.TimeoutException, ClaudeTimeoutError)
 _LLM_SERVICE_ERRORS = (httpx.HTTPError, ClaudeError)
+
+
+def _llm_error_message(exc: Exception, fallback: str) -> str:
+    """vLLM（httpx）錯誤依類型給具體訊息；Claude 等其他錯誤用呼叫端的 fallback。"""
+    if isinstance(exc, httpx.HTTPError):
+        return describe_llm_error(exc)
+    return fallback
 
 
 def _resolve_engine_or_400(requested: str | None, request_id: str) -> str | JSONResponse:
@@ -203,17 +211,17 @@ async def questions(
             status_code=502,
             headers={"X-Request-Id": request_id},
         )
-    except _LLM_TIMEOUT_ERRORS:
+    except _LLM_TIMEOUT_ERRORS as exc:
         logger.exception("LLM timeout [%s]", request_id)
         return JSONResponse(
-            {"error": "LLM 回應超時，請稍後再試"},
+            {"error": _llm_error_message(exc, "LLM 回應超時，請稍後再試")},
             status_code=504,
             headers={"X-Request-Id": request_id},
         )
     except _LLM_SERVICE_ERRORS as exc:
         logger.exception("LLM HTTP error [%s]: %s", request_id, exc)
         return JSONResponse(
-            {"error": "LLM 服務暫時不可用"},
+            {"error": _llm_error_message(exc, "LLM 服務暫時不可用")},
             status_code=502,
             headers={"X-Request-Id": request_id},
         )
@@ -258,17 +266,17 @@ async def digest(
         )
     try:
         summary = await summarize(req.transcript, engine=engine)
-    except _LLM_TIMEOUT_ERRORS:
+    except _LLM_TIMEOUT_ERRORS as exc:
         logger.exception("digest LLM timeout [%s]", request_id)
         return JSONResponse(
-            {"error": "摘要回應超時，請稍後再試"},
+            {"error": _llm_error_message(exc, "摘要回應超時，請稍後再試")},
             status_code=504,
             headers={"X-Request-Id": request_id},
         )
     except _LLM_SERVICE_ERRORS as exc:
         logger.exception("digest LLM HTTP error [%s]: %s", request_id, exc)
         return JSONResponse(
-            {"error": "摘要服務暫時不可用"},
+            {"error": _llm_error_message(exc, "摘要服務暫時不可用")},
             status_code=502,
             headers={"X-Request-Id": request_id},
         )
@@ -297,17 +305,17 @@ async def minutes(
         )
     try:
         doc = await generate_minutes(req.transcript, req.context, engine=engine)
-    except _LLM_TIMEOUT_ERRORS:
+    except _LLM_TIMEOUT_ERRORS as exc:
         logger.exception("minutes LLM timeout [%s]", request_id)
         return JSONResponse(
-            {"error": "會議記錄產生超時，請稍後再試"},
+            {"error": _llm_error_message(exc, "會議記錄產生超時，請稍後再試")},
             status_code=504,
             headers={"X-Request-Id": request_id},
         )
     except _LLM_SERVICE_ERRORS as exc:
         logger.exception("minutes LLM HTTP error [%s]: %s", request_id, exc)
         return JSONResponse(
-            {"error": "會議記錄服務暫時不可用"},
+            {"error": _llm_error_message(exc, "會議記錄服務暫時不可用")},
             status_code=502,
             headers={"X-Request-Id": request_id},
         )
@@ -729,12 +737,12 @@ async def chat(
             async for delta in stream_chat(chat_messages, engine=engine):
                 yield f"data: {json.dumps({'delta': delta}, ensure_ascii=False)}\n\n"
             yield "data: [DONE]\n\n"
-        except _LLM_TIMEOUT_ERRORS:
+        except _LLM_TIMEOUT_ERRORS as exc:
             logger.exception("chat LLM timeout [%s]", request_id)
-            yield f"data: {json.dumps({'error': 'AI 回應超時'}, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps({'error': _llm_error_message(exc, 'AI 回應超時')}, ensure_ascii=False)}\n\n"
         except _LLM_SERVICE_ERRORS as exc:
             logger.exception("chat LLM HTTP error [%s]: %s", request_id, exc)
-            yield f"data: {json.dumps({'error': 'AI 服務暫時不可用'}, ensure_ascii=False)}\n\n"
+            yield f"data: {json.dumps({'error': _llm_error_message(exc, 'AI 服務暫時不可用')}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         _event_stream(),
@@ -769,15 +777,19 @@ async def title_endpoint(
         )
     try:
         title = await generate_title(transcript, engine=engine)
-    except _LLM_TIMEOUT_ERRORS:
+    except _LLM_TIMEOUT_ERRORS as exc:
         logger.exception("title LLM timeout [%s]", request_id)
         return JSONResponse(
-            {"error": "標題產生超時"}, status_code=504, headers={"X-Request-Id": request_id}
+            {"error": _llm_error_message(exc, "標題產生超時")},
+            status_code=504,
+            headers={"X-Request-Id": request_id},
         )
     except (*_LLM_SERVICE_ERRORS, LLMOutputFormatError) as exc:
         logger.exception("title LLM error [%s]: %s", request_id, exc)
         return JSONResponse(
-            {"error": "標題服務暫時不可用"}, status_code=502, headers={"X-Request-Id": request_id}
+            {"error": _llm_error_message(exc, "標題服務暫時不可用")},
+            status_code=502,
+            headers={"X-Request-Id": request_id},
         )
     return JSONResponse({"title": title}, headers={"X-Request-Id": request_id})
 

@@ -12,3 +12,12 @@ from pathlib import Path
 _API_DIR = Path(__file__).resolve().parent.parent
 if str(_API_DIR) not in sys.path:
     sys.path.insert(0, str(_API_DIR))
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_llm_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LLM 重試的退避等待設為 0，測試不必真的 sleep。"""
+    monkeypatch.setattr("app.llm_client.LLM_RETRY_BACKOFF_BASE", 0.0)

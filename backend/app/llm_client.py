@@ -27,8 +27,16 @@ from app import claude_client
 from app.config import (
     LLM_API_KEY,
     LLM_BASE_URL,
-    LLM_MAX_TOKENS,
+    LLM_CONNECT_TIMEOUT,
+    LLM_MAX_RETRIES,
+    LLM_MAX_TOKENS_ACTION_ITEMS,
+    LLM_MAX_TOKENS_CHAT,
+    LLM_MAX_TOKENS_MINUTES,
+    LLM_MAX_TOKENS_QUESTIONS,
+    LLM_MAX_TOKENS_SUMMARY,
+    LLM_MAX_TOKENS_TITLE,
     LLM_MODEL,
+    LLM_RETRY_BACKOFF_BASE,
     LLM_TEMPERATURE,
     LLM_TIMEOUT,
 )
@@ -177,38 +185,73 @@ def _summarize_sync_placeholder(older: str) -> str:
 
 
 # ── LLM 呼叫 ──────────────────────────────────────────────────────────────────
+# 線上 LLM 與其他服務共用 GPU：503／429／其他 5xx、連線錯誤、逾時做有上限的指數退避重試。
 
-# ── LLM 呼叫重試 ──────────────────────────────────────────────────────────────
-# 線上 LLM 與其他服務共用 GPU，間歇性 500（contention）短暫重試即可吃掉。
-# timeout 不重試：一次 timeout 已耗掉 LLM_TIMEOUT，再等一輪只會拖垮上游。
+_RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
 
-LLM_RETRY_ATTEMPTS = 2        # 首發之外最多再試 2 次
-LLM_RETRY_BACKOFF_SECONDS = 0.5
+
+def _llm_timeout() -> httpx.Timeout:
+    return httpx.Timeout(LLM_TIMEOUT, connect=LLM_CONNECT_TIMEOUT)
+
+
+def _llm_headers() -> dict[str, str]:
+    headers = {"Content-Type": "application/json"}
+    if LLM_API_KEY:
+        headers["Authorization"] = f"Bearer {LLM_API_KEY}"
+    return headers
 
 
 def _should_retry_llm(exc: Exception) -> bool:
-    """5xx 與連線層錯誤重試；timeout 與 4xx 不重試。"""
+    """503／429／5xx、連線錯誤、逾時重試；其餘 4xx 不重試。"""
     if isinstance(exc, httpx.HTTPStatusError):
-        return exc.response.status_code >= 500
-    if isinstance(exc, httpx.TimeoutException):
-        return False
+        return exc.response.status_code in _RETRYABLE_STATUS
     return isinstance(exc, httpx.TransportError)
+
+
+def _retry_delay(attempt: int) -> float:
+    """第 attempt 次失敗（從 0 起算）後的等待秒數：base, 2*base, 4*base…"""
+    return LLM_RETRY_BACKOFF_BASE * (2 ** attempt)
+
+
+async def _backoff_or_raise(exc: Exception, attempt: int, *, retryable: bool = True) -> None:
+    """可重試且未達上限 → 記 log 並等待；否則把原例外拋出。"""
+    if not retryable or attempt >= LLM_MAX_RETRIES or not _should_retry_llm(exc):
+        raise exc
+    delay = _retry_delay(attempt)
+    logger.warning(
+        "LLM 呼叫失敗（%s: %s），%.1fs 後重試 %d/%d",
+        type(exc).__name__, exc, delay, attempt + 1, LLM_MAX_RETRIES,
+    )
+    await asyncio.sleep(delay)
+
+
+def describe_llm_error(exc: Exception) -> str:
+    """把 LLM 呼叫失敗轉成給使用者看的訊息。"""
+    if isinstance(exc, httpx.TimeoutException):
+        return "AI 回應超時（服務可能正忙），已自動重試仍失敗，請稍後再試"
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code in (429, 503):
+            return "AI 服務目前忙碌（排隊已滿），已自動重試仍失敗，請稍後再試"
+        if code >= 500:
+            return f"AI 服務暫時不可用（HTTP {code}），請稍後再試"
+        return f"AI 服務拒絕這次請求（HTTP {code}）"
+    if isinstance(exc, httpx.TransportError):
+        return "無法連線到 AI 服務，已自動重試仍失敗，請稍後再試"
+    return "AI 服務暫時不可用，請稍後再試"
 
 
 async def _chat_completion(
     system: str,
     user: str,
     *,
+    max_tokens: int,
     temperature: float | None = None,
-    max_tokens: int | None = None,
     engine: str | None = None,
 ) -> str:
     """單輪 chat completion，回傳純文字 content。engine=claude 走 Claude，其餘走 OpenAI 相容 API。"""
     if engine == ENGINE_CLAUDE:
         return await claude_client.complete(system, user)
-    headers = {"Content-Type": "application/json"}
-    if LLM_API_KEY:
-        headers["Authorization"] = f"Bearer {LLM_API_KEY}"
 
     payload = {
         "model": LLM_MODEL,
@@ -217,26 +260,19 @@ async def _chat_completion(
             {"role": "user", "content": user},
         ],
         "temperature": LLM_TEMPERATURE if temperature is None else temperature,
-        "max_tokens": LLM_MAX_TOKENS if max_tokens is None else max_tokens,
+        "max_tokens": max_tokens,
     }
 
     url = f"{LLM_BASE_URL.rstrip('/')}/chat/completions"
-    async with httpx.AsyncClient(timeout=LLM_TIMEOUT) as client:
-        for attempt in range(LLM_RETRY_ATTEMPTS + 1):
+    async with httpx.AsyncClient(timeout=_llm_timeout()) as client:
+        for attempt in range(LLM_MAX_RETRIES + 1):
             try:
-                resp = await client.post(url, headers=headers, json=payload)
+                resp = await client.post(url, headers=_llm_headers(), json=payload)
                 resp.raise_for_status()
                 data = resp.json()
                 break
             except (httpx.HTTPStatusError, httpx.TransportError) as exc:
-                if attempt >= LLM_RETRY_ATTEMPTS or not _should_retry_llm(exc):
-                    raise
-                logger.warning(
-                    "LLM 呼叫失敗（%s），%.1fs 後重試 %d/%d",
-                    exc, LLM_RETRY_BACKOFF_SECONDS * (attempt + 1),
-                    attempt + 1, LLM_RETRY_ATTEMPTS,
-                )
-                await asyncio.sleep(LLM_RETRY_BACKOFF_SECONDS * (attempt + 1))
+                await _backoff_or_raise(exc, attempt)
 
     try:
         return data["choices"][0]["message"]["content"]
@@ -254,7 +290,7 @@ async def _summarize_async(older: str, *, engine: str | None = None) -> str:
         SUMMARIZE_SYSTEM_PROMPT,
         older,
         temperature=0.1,
-        max_tokens=800,
+        max_tokens=LLM_MAX_TOKENS_SUMMARY,
         engine=engine,
     )
     return content.strip()
@@ -302,7 +338,7 @@ async def generate_minutes(
         MINUTES_SYSTEM_PROMPT,
         user_content,
         temperature=0.2,
-        max_tokens=1500,
+        max_tokens=LLM_MAX_TOKENS_MINUTES,
         engine=engine,
     )
     return content.strip()
@@ -393,7 +429,7 @@ async def extract_action_items(
             ACTION_ITEMS_SYSTEM_PROMPT,
             user_content,
             temperature=0.1,
-            max_tokens=800,
+            max_tokens=LLM_MAX_TOKENS_ACTION_ITEMS,
             engine=engine,
         )
     except Exception:  # noqa: BLE001 — 待辦抽取失敗不影響歸檔
@@ -420,7 +456,7 @@ async def generate_title(transcript: str, *, engine: str | None = None) -> str:
         TITLE_SYSTEM_PROMPT,
         text,
         temperature=0.3,
-        max_tokens=40,
+        max_tokens=LLM_MAX_TOKENS_TITLE,
         engine=engine,
     )
     # 防 LLM 回多行 / 引號 / 句尾標點，取第一行去殼
@@ -507,24 +543,20 @@ async def stream_chat(
             yield delta
         return
 
-    headers = {"Content-Type": "application/json"}
-    if LLM_API_KEY:
-        headers["Authorization"] = f"Bearer {LLM_API_KEY}"
-
     payload = {
         "model": LLM_MODEL,
         "messages": messages,
         "temperature": LLM_TEMPERATURE,
-        "max_tokens": LLM_MAX_TOKENS,
+        "max_tokens": LLM_MAX_TOKENS_CHAT,
         "stream": True,
     }
     url = f"{LLM_BASE_URL.rstrip('/')}/chat/completions"
 
-    async with httpx.AsyncClient(timeout=LLM_TIMEOUT) as client:
+    async with httpx.AsyncClient(timeout=_llm_timeout()) as client:
         yielded_any = False
-        for attempt in range(LLM_RETRY_ATTEMPTS + 1):
+        for attempt in range(LLM_MAX_RETRIES + 1):
             try:
-                async with client.stream("POST", url, headers=headers, json=payload) as resp:
+                async with client.stream("POST", url, headers=_llm_headers(), json=payload) as resp:
                     resp.raise_for_status()
 
                     # 線上 LLM（vLLM）會無視 stream:true 回完整 JSON —— 走非 SSE fallback
@@ -560,14 +592,7 @@ async def stream_chat(
                 return
             except (httpx.HTTPStatusError, httpx.TransportError) as exc:
                 # 只在「還沒吐過任何 delta」時重試；串到一半失敗直接拋，避免重複內容
-                if yielded_any or attempt >= LLM_RETRY_ATTEMPTS or not _should_retry_llm(exc):
-                    raise
-                logger.warning(
-                    "LLM 串流開啟失敗（%s），%.1fs 後重試 %d/%d",
-                    exc, LLM_RETRY_BACKOFF_SECONDS * (attempt + 1),
-                    attempt + 1, LLM_RETRY_ATTEMPTS,
-                )
-                await asyncio.sleep(LLM_RETRY_BACKOFF_SECONDS * (attempt + 1))
+                await _backoff_or_raise(exc, attempt, retryable=not yielded_any)
 
 
 # ── JSON 容錯解析 ─────────────────────────────────────────────────────────────
@@ -713,7 +738,9 @@ async def generate_questions(
 
     if context_hint and context_hint.strip():
         user_prompt = CONTEXT_BLOCK_TEMPLATE.format(context=context_hint.strip()) + user_prompt
-    raw = await _chat_completion(SYSTEM_PROMPT, user_prompt, engine=engine)
+    raw = await _chat_completion(
+        SYSTEM_PROMPT, user_prompt, max_tokens=LLM_MAX_TOKENS_QUESTIONS, engine=engine
+    )
     questions = parse_questions_json(raw)
 
     return {

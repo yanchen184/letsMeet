@@ -359,7 +359,16 @@ data: [DONE]
 | `LLM_BASE_URL` | `http://vllm-5090.wezoomtek.com.tw/v1` | OpenAI-compatible endpoint |
 | `LLM_MODEL` | `cyankiwi/gemma-4-26B-A4B-it-AWQ-4bit` | 模型名 |
 | `LLM_TEMPERATURE` | `0.2` | LLM 溫度 |
-| `LLM_MAX_TOKENS` | `1024` | LLM 最大輸出 |
+| `LLM_MAX_TOKENS_QUESTIONS` | `1024` | 追問產製的輸出上限(tokens) |
+| `LLM_MAX_TOKENS_SUMMARY` | `800` | 前段摘要／重點摘要的輸出上限 |
+| `LLM_MAX_TOKENS_MINUTES` | `1500` | 會議記錄的輸出上限 |
+| `LLM_MAX_TOKENS_ACTION_ITEMS` | `800` | 待辦抽取的輸出上限 |
+| `LLM_MAX_TOKENS_TITLE` | `40` | 會議標題的輸出上限 |
+| `LLM_MAX_TOKENS_CHAT` | `1024` | AI 對話的輸出上限 |
+| `LLM_CONNECT_TIMEOUT` | `10` | 連線逾時(秒) |
+| `LLM_TIMEOUT` | `120` | 讀取逾時(秒) |
+| `LLM_MAX_RETRIES` | `2` | 503／429／5xx、連線錯誤、逾時的重試次數(首發之外) |
+| `LLM_RETRY_BACKOFF_BASE` | `1.0` | 退避秒數基準,第 n 次重試前等 base × 2^(n-1) 秒 |
 | `LETSMEET_DB_PATH` | `/data/letsmeet.db` | SQLite 會議記錄路徑(docker volume) |
 
 ---
